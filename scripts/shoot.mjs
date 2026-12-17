@@ -3,7 +3,12 @@ import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const {chromium}=await import('playwright').catch(()=>import('/tmp/pwenv/lib/python3.12/site-packages/playwright/driver/package/index.mjs'));
+import {createRequire} from 'node:module';
+// ESM ignores NODE_PATH, so try CommonJS resolution before the earlier VM path.
+const {chromium}=await import('playwright').catch(()=>{
+ try{return createRequire(import.meta.url)('playwright')}
+ catch{return import('/tmp/pwenv/lib/python3.12/site-packages/playwright/driver/package/index.mjs')}
+});
 const flags=process.argv.slice(2),dir=flags.find(x=>!x.startsWith('--'))||'shots/latest';
 mkdirSync(dir,{recursive:true});
 const opts={args:['--enable-unsafe-swiftshader']};
