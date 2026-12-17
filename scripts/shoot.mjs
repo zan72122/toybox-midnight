@@ -361,7 +361,113 @@ try{
   const skyAgain=await take('fly-again',47);
   checkBoard(skyAgain,landed);assert.deepEqual(skyAgain.state.flowers,turn.state.flowers);
  }
+ // ---------- Expansion: residents, wonders and the memory of earlier nights ----------
+ // Taps go to the screen point of a named thing, as a child would tap what she sees.
+ const tapAt=async name=>{
+  const at=await p.evaluate(name=>__toybox.where(name),name);
+  assert(at&&at[0]>0&&at[0]<1&&at[1]>0&&at[1]<1,name+' is on screen');
+  await stroke([at])
+ };
+ const residentsAre=(e,stages)=>assert.deepEqual(e.state.friends,stages);
+ const ridersWith=(e,tea,friendIds)=>{
+  const toys=e.state.riders.filter(([i])=>i<3),others=e.state.riders.filter(([i])=>i>2).map(([i])=>i);
+  assert.equal(toys.length,3);for(const [i,c] of toys)assert.equal(tea.state.clothes[i],c);
+  assert.deepEqual(others.sort(),friendIds)
+ };
+ const samplesAt=async(t,dt)=>{const s=[];for(let i=1;i<=3;i++)s.push((await take('',t+i*dt)).ms);return median(s)};
+ if(wants('residents')){
+  // One whole night: each play brings the next friend out of the toy box.
+  await guests(url);
+  const waiting=await take('chest-wait',9);
+  residentsAre(waiting,[1,0,0]);assert.equal(waiting.state.awake,3);assert.equal(waiting.state.castle,1);
+  assert.equal(waiting.state.dust,960);
+  for(let t=9.4;t<15.2;t+=.4)await take('',t);
+  const hint=await take('chest-cue',15.4);assert.equal(hint.state.cue,'chest');
+  await tapAt('chest');
+  residentsAre(await take('hop',16),[2,0,0]);
+  await take('',17.4);
+  await tapAt('friend0');
+  const cat=await take('cat-wakes',20.2);
+  residentsAre(cat,[3,0,0]);assert.equal(cat.state.awake,4);assert.equal(cat.state.welcomes,1);
+  await take('welcome',21.4,'room');
+  const four=await take('tea-four',23,'party');
+  assert.equal(four.state.guests,4);assert.equal(four.state.castle,1);
+  await stroke([[.43,.6]]);
+  const tea=await take('',25.4);assert.equal(tea.state.served,1);
+  const lamb=await take('lamb-waits',26,'room');residentsAre(lamb,[3,1,0]);
+  await tapAt('chest');await take('',27.6);await tapAt('friend1');
+  residentsAre(await take('lamb-wakes',31),[3,3,0]);
+  await take('',32,'party');await take('',33,'sky');
+  await stroke([[.214,.714]]);await take('',34.5);
+  const pony=await take('pony-free',40);
+  assert(pony.state.pegasus);ridersWith(pony,tea,[3,4]);
+  const penguin=await take('penguin-waits',41,'room');residentsAre(penguin,[3,3,1]);
+  await tapAt('chest');await take('',42.6);await tapAt('friend2');
+  const all=await take('all-residents',46,'room');
+  residentsAre(all,[3,3,3]);assert.equal(all.state.awake,6);assert.equal(all.state.gifts[0],1);
+  // The busiest scenes now hold six plush toys.
+  const feast=await take('feast',48,'party');
+  assert.equal(feast.state.guests,6);assert.equal(feast.state.served,1);
+  log.feastMedian=await samplesAt(48,.23);
+  const voyage=await take('voyage',50,'sky');ridersWith(voyage,tea,[3,4,5]);
+  log.voyageMedian=await samplesAt(50,.21);
+  await size(900,675);
+  const near=await take('voyage-near',52,'carpet');ridersWith(near,tea,[3,4,5]);
+  await size(420,865);await take('feast-portrait',53,'party');
+  await size(1000,510);
+  const home=await take('home-six',54,'room');
+  residentsAre(home,[3,3,3]);assert.equal(home.state.awake,6);assert.equal(home.state.castle,1);
+  console.log('Feast and voyage medians',log.feastMedian,log.voyageMedian);
+ }
+ if(wants('wonders')){
+  await guests(url);await take('',9);
+  await tapAt('musicbox');await take('',9.6);
+  const music=await take('carousel',11);assert.deepEqual(music.state.wonders,[1,0,0]);
+  await tapAt('train');await take('',11.6);
+  const train=await take('train',13.5);assert.deepEqual(train.state.wonders,[1,1,0]);
+  await tapAt('book');await take('',14.2);await take('',15.2);
+  const book=await take('popup',16.5);
+  assert.deepEqual(book.state.wonders,[1,1,1]);assert.equal(book.state.butterflies,3);
+  await tapAt('musicbox');
+  const dance=await take('dance',19);assert.equal(dance.state.dance,0);
+  log.danceMedian=await samplesAt(19,.23);
+  await tapAt('toy1');await take('jump',20);
+  for(let t=21;t<=54;t+=1.5)await take('',t);
+  const after=await take('after-dance',55);
+  assert.equal(after.state.dance,-1);assert.equal(after.state.dances,1);assert.deepEqual(after.state.gifts,[1,0]);
+  await tapAt('gift');await take('',55.5);await take('',56.5);
+  const opened=await take('gift-open',58);
+  assert.deepEqual(opened.state.gifts,[1,1]);assert.equal(opened.state.decorations,1);
+  await tapAt('castle');await take('',58.5);
+  const hiding=await take('hide',60);assert.equal(hiding.state.hide,3);
+  for(let k=0;k<3;k++){await tapAt('hidden0');await take(k?'':'found',60.5+k*.6)}
+  for(let t=62.5;t<=65;t+=.5)await take('',t);
+  const found=await take('all-found',66);
+  assert.equal(found.state.hide,-1);assert.equal(found.state.hides,1);assert.deepEqual(found.state.gifts,[2,1]);
+  await tapAt('gift');for(let t=66.5;t<=69;t+=.5)await take('',t);
+  const balloons=await take('balloons',70);assert.equal(balloons.state.decorations,2);
+  console.log('Dance median',log.danceMedian);
+ }
+ if(wants('memory')){
+  // A first night, then the next night with what was left behind.
+  await guests(url);await take('',9);
+  await tapAt('musicbox');await take('',10);
+  await tapAt('chest');await take('',11.4);await tapAt('friend0');
+  await take('',14);await take('',15,'room');await take('night-one',16);
+  await p.goto('about:blank');await load(url+'#keep');
+  const back=await take('next-night',0);
+  assert.equal(back.state.night,2);assert.equal(back.state.awake,4);assert.equal(back.state.castle,1);
+  residentsAre(back,[3,1,0]);assert.deepEqual(back.state.wonders,[1,0,0]);assert.deepEqual(back.state.gifts,[1,0]);
+  for(let t=.4;t<1.6;t+=.4)await take('',t);
+  const hello=await take('welcome-back',2.2);assert.equal(hello.state.welcomes,1);
+  await tapAt('gift');await take('',2.7);await take('',3.7);
+  const star=await take('first-decoration',5.2);assert.equal(star.state.decorations,1);
+  // Forgetting is only possible from outside: a clean load is the first night again.
+  await p.goto('about:blank');await load(url);
+  const fresh=await take('fresh',0);
+  assert.equal(fresh.state.night,1);assert.equal(fresh.state.awake,0);residentsAre(fresh,[0,0,0])
+ }
  assert.deepEqual(log.errors,[]);assert.deepEqual(log.external,[]);
- for(let key of ['median','partyMedian','dressupMedian','skyMedian','carpetMedian'])if(log[key])assert(log[key]<=3885.8,key+' slower than the initial capture');
+ for(let key of ['median','partyMedian','dressupMedian','skyMedian','carpetMedian','feastMedian','voyageMedian','danceMedian'])if(log[key])assert(log[key]<=3885.8,key+' slower than the initial capture');
  log.pass=true;save();
 }finally{save();await b.close()}

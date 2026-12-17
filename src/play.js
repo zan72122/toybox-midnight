@@ -12,7 +12,7 @@ function friendReady(k){
 }
 let nightGift=false;
 function placeHome(t){
- const [x,z,a]=friendHomes[t.kind];
+ const [x,z,a]=homeSpot(t.kind);
  t.root.position.set(x,0,z);t.root.rotation.set(0,a,0)
 }
 function arrive(t){
@@ -60,6 +60,7 @@ function friendFrame(){
   t.root.visible=room&&t.stage>0;
   if(!room||!t.stage)continue;
   t.root.scale.setScalar(t.size);
+  if(t.stage===1&&time-t.arrived>(onScreen(toyChest.localToWorld(V(0,.6,0)),.95)?45:2.5)){release(t)}
   if(t.stage===1){
    t.root.position.copy(chestSeat());t.root.position.y+=.03*abs(sin(time*7))*ease(sin(time*1.3)*3);
    t.root.rotation.set(0,.88+.08*sin(time*1.7),.05*sin(time*7)*ease(sin(time*1.3)*3));
@@ -69,7 +70,7 @@ function friendFrame(){
     const a=ease((time-t.hop)/1.25),to=t.root.position.clone();
     if(a<1){
      t.root.position.lerpVectors(t.from,to,a);t.root.position.y+=1.25*sin(PI*a);
-     t.root.rotation.y=mix(.88,friendHomes[t.kind][2],a)+tau*a;
+     t.root.rotation.y=mix(.88,homeSpot(t.kind)[2],a)+tau*a;
     }
    }
   }
@@ -140,13 +141,14 @@ function roomDust(now){
 // Touches in the room that are not plain strokes on a sleeping toy.
 function roomTouch(best,point,x,y){
  if(!inRoom())return false;
- if(best&&best.i>2&&best.stage===1){release(best);return true}
- if(best)return wonderTouchToy(best,point);
+ quietFrom=time;
  const near=(p,rx,ry)=>{
   const q=p.clone().project(camera),d=-p.clone().applyMatrix4(camera.matrixWorldInverse).z;
   const k=d/camera.projectionMatrix.elements[5];
   return ((2*x-1-q.x)*k*camera.aspect/rx)**2+((1-2*y-q.y)*k/ry)**2<=1
  };
+ if(best&&best.i>2&&best.stage===1){release(best);return true}
+ if(best)return wonderTouchToy(best,point,near);
  const waiting=friends.find(t=>t.stage===1);
  if(waiting&&near(toyChest.localToWorld(V(0,.6,0)),1.05,.65)){release(waiting);return true}
  return wonderTouch(x,y,near)

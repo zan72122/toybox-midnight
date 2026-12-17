@@ -163,7 +163,7 @@ function wingShape(s,fore){
  return sh
 }
 function makeButterfly(c,edge){
- const g=group(wonderRoom),body=group(g);g.visible=false;
+ const g=group(wonderRoom),body=group(g);g.visible=false;g.scale.setScalar(1.7);
  oval(body,0x4a3550,0,0,-.005,.011,.011,.045,0,10);
  oval(body,0x4a3550,0,.003,.046,.013,.012,.013,0,8);
  for(const s of [-1,1]){
@@ -302,7 +302,7 @@ function toot(){
 const dancersNow=()=>everyone.filter(t=>t.awake&&t.root.visible&&(t.i<3||t.stage===3));
 function homeOf(t){
  if(t.i<3)return V((t.i-1)*1.17,0,0);
- const [x,z]=friendHomes[t.kind];return V(x,0,z)
+ const [x,z]=homeSpot(t.kind);return V(x,0,z)
 }
 function enchantWonder(name){
  if(wonders[name])return;
@@ -325,7 +325,8 @@ function danceFrame(){
  list.forEach((t,j)=>{
   const home=homeOf(t),p=V(),aim=V();let yaw=0;
   if(dance.style===0){
-   p.copy(home);yaw=(a*1.4+j)*(j%2?1:-1);
+   const face=t.i<3?0:homeSpot(t.kind)[2],bar=beat%8;
+   p.copy(home);yaw=face+.42*sin(beat*PI/2+j*.9)+(bar>6?(j%2?1:-1)*tau*ease((bar-6)/2):0);
   }else if(dance.style===1){
    const q=j/n*tau+a*.5;p.set(1.65*sin(q),0,.6+1.15*cos(q));yaw=q+PI/2;
   }else{
@@ -356,13 +357,17 @@ const hideSpots=[
  {p:()=>V(1.86,0,-2.72),a:-.85},
  {p:()=>V(-2.05,0,-2.78),a:.25},
  {p:()=>V(5.05,0,-.62),a:-.6},
- {p:()=>V(4.62,3.83,-3.42),a:-.25}
+ {p:()=>V(4.62,3.83,-3.42),a:-.25},
+ {p:()=>V(-1.7,0,-2.5),a:.35},
+ {p:()=>V(1.56,0,-2.42),a:-.4}
 ];
 function startHide(){
  const list=dancersNow();
- let spots=hideSpots.filter(s=>!(s.chest&&friends.some(t=>t.stage===1)));
+ let spots=hideSpots.filter(s=>!(s.chest&&friends.some(t=>t.stage===1))&&onScreen(s.p().add(V(0,.6,0)),.86));
+ if(!spots.length)spots=hideSpots.filter(s=>!s.chest);
  spots.sort(()=>Math.random()-.5);
- hide={start:time,who:list.map((t,j)=>({t,spot:spots[j%spots.length],found:-100,hint:0}))};
+ // Two can share a place on a narrow screen, side by side.
+ hide={start:time,who:list.map((t,j)=>({t,spot:spots[j%spots.length],shift:-.46*Math.floor(j/spots.length)*Math.sign(spots[j%spots.length].p().x||1),found:-100,hint:0}))};
  chime(2);chime(4)
 }
 function hideFrame(){
@@ -371,7 +376,7 @@ function hideFrame(){
  const a=time-hide.start;
  let left=0;
  for(const h of hide.who){
-  const {t,spot}=h,home=t.root.position.clone(),at=spot.p();
+  const {t,spot}=h,home=t.root.position.clone(),at=spot.p();at.x+=h.shift;
   const gone=ease(a/.7),back=ease((a-.75)/.6);
   if(h.found<0){
    left++;
@@ -418,7 +423,7 @@ function wonderFrame(cheer){
  carousel.visible=wonders.music;
  if(wonders.music){
   const a=time-wonderAt.music,up=ease(a/1.4);
-  carousel.scale.setScalar(max(.001,up*(1+.18*sin(min(1,a/1.4)*PI))));
+  carousel.scale.setScalar(max(.001,1.22*up*(1+.18*sin(min(1,a/1.4)*PI))));
   spinner.rotation.y+=dt*(dance?2.1:.32+1.8*cheer);
   ponies.forEach((p,k)=>p.position.y=.2+.05*sin(time*(dance?6:2)+k*1.6));
   ponyWings.visible=unbound>=0
@@ -444,6 +449,7 @@ function wonderFrame(cheer){
   common.props.value[2].set(popup.position.x,popup.position.z,1.7,.55*open)
  }else common.props.value[2].w=0;
  butterflyFrame(dt,party||cheer);
+ cueFrame(dt);
  giftFrame();
  decorFrame();
  // Milestones that leave a gift on the rug.
@@ -499,7 +505,7 @@ function giftFrame(){
  }else{
   gift.scale.setScalar(1);giftLid.position.set(0,.37+.02*abs(sin(time*4)),0);giftLid.rotation.set(0,0,.06*sin(time*4)*ease(sin(time*.9)*3));giftLid.scale.setScalar(1)
  }
- gift.position.y=0;
+ gift.position.set(mix(-1.38,-.98,narrow()),0,mix(2.5,2.62,narrow()));
  common.props.value[3].set(gift.position.x,gift.position.z,4.6,.75*gift.scale.x)
 }
 function openGift(){
@@ -526,6 +532,38 @@ function decorFrame(){
   if(k===0)g.rotation.y=time*.25;
   if(k===1)g.userData.balloons.forEach((b,j)=>{b.position.y+=.0;b.rotation.z=.06*sin(time*1.3+j);b.rotation.x=.05*sin(time*1.1+j*2)})
  })
+}
+// ---------- a little star that points at what has not been tried yet ----------
+let cue=null,cueOn=null,cueLevel=0,quietFrom=0;
+function cueTarget(){
+ const n=dancersNow().length,seen=name=>onScreen(name==='chest'?toyChest.localToWorld(V(0,.6,0)):wonderAnchor(name),.88);
+ const wishes=[[friends.some(t=>t.stage===1),'chest'],[!wonders.music,'musicbox'],[!wonders.train,'train'],[!wonders.book,'book'],
+  [!dances&&n,'musicbox'],[castle>=1&&!hides&&n>=2,'castle']];
+ for(const [want,name] of wishes)if(want&&seen(name))return name;
+ return null
+}
+function cueFrame(dt){
+ const busy=!inRoom()||zoom>.2||awake<1||dance||hide||flyIn||time-welcomeAt<6||gift.visible;
+ if(busy)quietFrom=time;
+ const want=busy||time-quietFrom<5?null:cueTarget();
+ if(want!==cueOn)cueLevel=max(0,cueLevel-dt*3);
+ if(cueLevel<=0)cueOn=want;
+ if(cueOn===want&&want)cueLevel=min(1,cueLevel+dt*1.2);
+ if(!cue){
+  if(!cueOn)return;
+  const kept=seed;seed=4411;cue=group(wonderRoom);
+  star(cue,fire,0,0,0,.2,12);
+  for(let j=0;j<3;j++)oval(cue,gold,.34*sin(j*tau/3),0,.34*cos(j*tau/3),.034,.034,.034,5,8);
+  seed=kept
+ }
+ cue.visible=cueLevel>0&&!!cueOn;
+ if(!cue.visible)return;
+ const at=cueOn==='chest'?toyChest.localToWorld(V(0,.6,0)):wonderAnchor(cueOn);
+ const lift={chest:1.2,musicbox:wonders.music?1:.55,train:.4,book:.42,castle:0}[cueOn];
+ if(cueOn==='castle')at.set(0,2.05,-1.75);
+ cue.position.set(at.x,at.y+lift+.06*sin(time*2.6),at.z);
+ cue.rotation.y=time*1.7;
+ cue.scale.setScalar(max(.001,ease(cueLevel)*(1+.12*sin(time*5.2))))
 }
 function wonderShine(){
  return dance?.5:0
@@ -590,8 +628,12 @@ function wonderDust(now){
  }
 }
 // ---------- touch ----------
-function wonderTouchToy(t,p){
- if(hide){if(seek(t))return true;return true}
+function wonderTouchToy(t,p,near){
+ if(hide){
+  // A friend already found may pass in front of one still hiding.
+  if(!seek(t)){const h=hide.who.find(h=>h.found<0&&near(h.t.head.getWorldPosition(V()),.62,.62));if(h)seek(h.t)}
+  return true
+ }
  if(dance&&t.awake){t.jumpAt=time;chime(t.i%5);trail(p,20);return true}
  return false
 }
@@ -615,7 +657,7 @@ function wonderTouch(x,y,near){
   else for(const b of flutter)if(b.g.visible)b.until=0;
   trail(wonderAnchor('book'),24);return true
  }
- const b=flutter.find(b=>b.g.visible&&near(b.pos,.22,.22));
+ const b=flutter.find(b=>b.g.visible&&near(b.pos,.32,.32));
  if(b){b.until=0;b.target=null;chime(3);trail(b.pos,12);return true}
  if(castle>=1&&!hide&&!dance&&dancersNow().length>=2&&near(V(0,2.6,-2.17),1.45,1.25)){startHide();trail(V(0,2.6,-2.17),40);return true}
  return false
@@ -633,7 +675,7 @@ function wonderAnchor(name){
 function wonderState(){
  return {wonders:[+wonders.music,+wonders.train,+wonders.book],dance:dance?dance.style:-1,dances,
   hide:hide?hide.who.filter(h=>h.found<0).length:-1,hides,butterflies:flutter.filter(b=>b.g.visible).length,
-  gifts:[earned,opened],decorations:min(opened,decor.length)}
+  gifts:[earned,opened],decorations:min(opened,decor.length),cue:cueLevel>.5&&cue?.visible?cueOn:null}
 }
 function wonderMemory(){
  return {wonders:{...wonders},dances,hides,earned,opened,milestones:{...milestones},melody}

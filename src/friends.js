@@ -3,6 +3,15 @@
 const friends=[],everyone=toys.slice();
 // Rug places once awake: a front row between the first three.
 const friendHomes=[[-1.98,1.16,.45],[1.98,1.26,-.42],[-.6,1.46,.12]];
+// A narrow screen crops the sides of the room, so the residents move in toward the middle.
+const narrowHomes=[[-1.42,1.72,.3],[1.5,1.02,-.32],[-.5,2.12,.1]];
+const narrow=()=>sat((1.25-camera.aspect)/.6);
+function homeSpot(k){
+ const n=narrow(),a=friendHomes[k],b=narrowHomes[k];
+ return [mix(a[0],b[0],n),mix(a[1],b[1],n),mix(a[2],b[2],n)]
+}
+// Whether a point would show on screen now, with a margin for small fingers.
+function onScreen(p,m=.9){const q=p.clone().project(camera);return q.z<1&&abs(q.x)<m&&abs(q.y)<m}
 function friendEyes(t,head,s,x,y,z,lash){
  const eye=group(head,s*x,y,z);
  eye.rotation.y=s*.52;
