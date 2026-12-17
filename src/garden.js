@@ -4,7 +4,7 @@ const heaven=group(),gardens=[],hills=group(heaven),moonBall=group(heaven),sill=
 heaven.visible=false;
 let vault;
 const skyUniforms={launch:val(1),...common,islandLight:val(grids[2]),gardenMix:val(1),moonPos:val(moonBall.position),
- sprout:val(0),petals:val(C(silk[0])),seatsSky:val([V(),V(),V()])};
+ sprout:val(0),petals:val(C(silk[0])),seatsSky:val([V(),V(),V(),V(),V(),V()])};
 const skyVS=`
  attribute vec4 dye;
  varying vec3 P,N,L;

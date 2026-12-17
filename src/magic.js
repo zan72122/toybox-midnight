@@ -110,14 +110,17 @@ function sparkles(now){
   let sway=now*(u+.13)+y*14;
   emit(x+.21*cos(sway),.11+(y*4.9+now*.087)%4.9,z+.21*sin(sway),(.003+u*.006)*(.76+.24*sin(sway*4)),c,1.1+3.6*(.5+.5*cos(sway*3)),u>.936);
  }
- for(let t of toys){
+ for(let t of everyone){
   if(inParty()||inFlight()&&!t.root.visible)continue;
+  // Later residents only sparkle once they sit on the rug, never while still hidden.
+  if(t.i>2&&(inFlight()||!t.root.visible||t.stage<2))continue;
   let a=now-t.last,g=t.u.magic.value,hint=!t.awake?.36+.22*sin(now*2-t.i*2):.07;
   t.root.updateMatrixWorld();
-  const x=t.root.position.x;
+  const r=t.root.position,x=r.x,k=t.i>2?t.root.scale.x:1;
   if(!inFlight())for(let j=0;j<31;j++){
    let f=(now*.52+j/31)%1;
-   emit(x+.33*sin(f*4+j*458),1.39+f*.81,.12*cos(j),hint*.014,jewels[j%4],3.71,j%7===0)
+   if(t.i>2)emit(x+.33*sin(f*4+j*458)*k,r.y+(1.39+f*.81)*k,r.z+.12*cos(j),hint*.014*k,jewels[j%4],3.71,j%7===0);
+   else emit(x+.33*sin(f*4+j*458),r.y+1.39+f*.81,r.z+.12*cos(j),hint*.014,jewels[j%4],3.71,j%7===0)
   }
   if(!g&&!t.awake)continue;
   if(g>0){
@@ -157,6 +160,7 @@ function sparkles(now){
   if(a>1.3){trails.splice(j,1);continue}
   emit(p.x+p.dx*a,p.y+.32*a-.51*a*a,p.z+p.dz*a,.012*(1-a/1.3),p.c,6,j%3===0)
  }
+ roomDust(now);
  for(let q of [points,flares]){
   q.geo.instanceCount=q.count;q.center.needsUpdate=q.tint.needsUpdate=true
  }

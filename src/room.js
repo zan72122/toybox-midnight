@@ -6,7 +6,7 @@ function book(g,x,y,z,w,h,d,col){
  box(g,col,x,y,z+d*.5,w,h,.038,.014,2);
  for(let i of [-1,1])box(g,gold,x+i*w*.38,y,z+d*.5+.022,.018,h,.006,.001,5)
 }
-let skyMoon;
+let skyMoon,chestLid,toyTrain,floorBook,toyChest,musicStand;
 const windowSet=group(room),clutter=group(room);
 function outside(){
  const s=new T.Shape();s.moveTo(-11,-5);s.lineTo(11,-5);s.lineTo(11,6);s.lineTo(-11,6);s.closePath();
@@ -136,7 +136,7 @@ function littleThings(){
   box(chest,honey,i*.919,.379,0,.086,.945,1.11);
   for(let j=0;j<5;j++)box(chest,walnut,i*.884,.101+j*.16,.586,.102,.073,.012,.003);
  }
- const lid=group(chest,0,.85,-.54);lid.rotation.x=-.39;
+ const lid=chestLid=group(chest,0,.85,-.54);lid.rotation.x=-.39;toyChest=chest;
  box(lid,wood,0,.505,0,1.92,1.05,.089);
  for(let i of [-1,1])box(lid,honey,0,.5+i*.47,.065,1.9,.078,.06);
  crescent(chest,honey,0,.41,.599,.201,1).rotation.z=-.62;
@@ -145,7 +145,7 @@ function littleThings(){
  oval(chest,rose,.615,.916,.22,.205);
  oval(chest,ivory,-.543,.84,.088,.311);
  for(let j=-1;j<=1;j++)ring(chest,j?rose:blue,-.543,.84+j*.137,.088,j?.272:.302,j?.018:.042,2).rotation.x=PI/2;
- let g=group(clutter,4.39,0,.2);g.rotation.y=-.28;
+ let g=musicStand=group(clutter,4.39,0,.2);g.rotation.y=-.28;
  for(let i of [-1,1])for(let j of [-1,1])box(g,wood,i*.84,.36,j*.605,.165,1.03,.165);
  box(g,honey,0,.91,0,2.355,.185,1.62,.083);
  for(let i of [1.038,1.52])box(g,gold,0,i,0,1.243,.068,.878,.023,5);
@@ -158,7 +158,7 @@ function littleThings(){
  crescent(l,fire,0,.419,.161,.26,12).rotation.z=-.67;
  for(let j=0;j<10;j++)star(l,pearl,pick([-1,1])*rnd(.32,.496),rnd(.14,.721),.128,.026,12);
  cyl(g,honey,0,1.612,0,.275,.111);
- let train=group(clutter,2.052,0,.553);train.rotation.y=-.39;
+ let train=toyTrain=group(clutter,2.052,0,.553);train.rotation.y=-.39;
  box(train,0xffcd8a,0,.171,0,.731,.188,.273,.028,5);
  box(train,night,0,.252,0,.693,.046,.271,.012);
  box(train,honey,.201,.431,0,.265,.059,.314,.015);
@@ -169,7 +169,7 @@ function littleThings(){
  for(let i=-1;i<=1;i++)cyl(train,[rose,blue,night][i+1],.231*i,.111,.142,.099,.056,.099,1).rotation.x=PI/2;
  for(let i=-1;i<=1;i++)
   cyl(train,gold,.231*i,.111,.173,.039,.014,.039,5).rotation.x=PI/2;
- let bk=group(clutter,1.23,0,1.764);bk.rotation.y=.493;
+ let bk=floorBook=group(clutter,1.23,0,1.764);bk.rotation.y=.493;
  book(bk,0,.064,0,.891,.109,.68,night);
  star(bk,gold,0,.132,0,.172).rotation.x=-PI/2;
  for(let side of [-1,1]){
@@ -193,4 +193,7 @@ for(let i=0;i<27;i++){
  star(room,i%2?0x6287ae:0xfce0a4,2.938*sin(a),.002,.7+2.27*cos(a),i%2?.245:.162,2,.05).rotation.set(-PI/2,0,a)
 }
 scene.attach(skyMoon);windowSet.removeFromParent();clutter.removeFromParent();
-scene.add(windowSet,clutter);merge(room);merge(windowSet);merge(clutter);
+scene.add(windowSet,clutter);merge(room);merge(windowSet);
+// Pieces that later move or transform keep their own merged meshes.
+for(const o of [chestLid,toyTrain,floorBook]){clutter.updateMatrixWorld(true);scene.attach(o);merge(o)}
+merge(clutter);

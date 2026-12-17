@@ -2,12 +2,18 @@ let autoAt=-100,manual=false,castle=0,awake=0,zoom=0,focus=0,sceneName='room',ti
 function view(){
  if(inFlight())return flightView();
  if(inParty())return partyView();
- const aspect=camera.aspect,x=toys[focus].root.position.x;
+ const aspect=camera.aspect,who=everyone[focus],x=who.root.position.x;
  let height=min(10.8,5.48*max(1,1.78/aspect)**.58);
- let y=mix(1.67,1.143+.125*ease((time-toys[focus].start-2.45)/1.45)*Number(toys[focus].start>=0),zoom);
+ let y=mix(1.67,1.143+.125*ease((time-who.start-2.45)/1.45)*Number(who.start>-99),zoom);
  camera.position.set(mix(0,x-.438,zoom),mix(2.52,1.268,zoom),mix(9.2,2.584,zoom));
  camera.lookAt(mix(0,x-.073,zoom),y,0);
- camera.fov=mix(360/PI*Math.atan(height/18.5),(42.13+2*ease((time-toys[focus].start-1.9)/1.16)*Number(toys[focus].start>=0))*max(1,.762/aspect),zoom);
+ if(who.i>2&&zoom>0){
+  // Smaller residents sit further forward: keep the same framing, scaled to them.
+  const k=who.root.scale.x,z=who.root.position.z,b=zoom*(1-k);
+  camera.position.set(mix(0,x-.438*k,zoom),mix(2.52,1.268*k+.1,zoom),mix(9.2,2.584*k+.25+z,zoom));
+  camera.lookAt(mix(0,x-.073*k,zoom),mix(1.67,(y-.08)*k,zoom)+b*.02,mix(0,z,zoom));
+ }
+ camera.fov=mix(360/PI*Math.atan(height/18.5),(42.13+2*ease((time-who.start-1.9)/1.16)*Number(who.start>-99))*max(1,.762/aspect),zoom);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }
 function goScene(name){
@@ -31,7 +37,7 @@ function chime(index){
  }
 }
 function enchant(t,p,move){
- let first=t.start<0;
+ let first=t.start<=-99;
  if(first)t.start=time;
  if(time-t.last>.26)t.last=time;
  t.hitPart=t.parts.reduce((a,b)=>a.getWorldPosition(V()).distanceTo(p)<b.getWorldPosition(V()).distanceTo(p)?a:b,t.head);
@@ -39,7 +45,7 @@ function enchant(t,p,move){
  t.u.contact.value.copy(p);
  if(move&&!manual&&zoom<.2&&(first||t.awake)&&time-autoAt>1.1){autoAt=time;focus=t.i}
  if(t.awake){
-  for(let other of toys)if(!other.awake&&other.start<0){
+  for(let other of everyone)if(!other.awake&&other.start<=-99&&other.root.visible&&(other.i<3||other.stage===2)){
    let src=t.head.getWorldPosition(V()),dst=other.head.getWorldPosition(V());
    for(let j=0;j<27;j++){
     let a=j/26,q=src.clone().lerp(dst,a);q.y+=sin(a*PI)*.56;
@@ -66,10 +72,13 @@ function stroke(points){
   if(inFlight()){flightTouch(x,y);continue}
   if(partyTouch(x,y))continue;
   let best=null,point=null,d=Infinity;
-  for(let t of toys){
+  for(let t of everyone){
+   if(t.i>2&&!t.root.visible)continue;
    let hit=ray.intersectObjects(t.parts,false)[0];
    if(hit&&hit.distance<d){d=hit.distance;best=t;point=hit.point}
   }
+  // Residents, furniture, the castle and gifts answer before the near-miss search.
+  if(roomTouch(best,point,x,y))continue;
   if(!best){
    let distance=Infinity;
    for(let t of toys){
@@ -80,7 +89,7 @@ function stroke(points){
    }
   }
   if(!best&&zoom>.8){
-   best=toys[focus];point=best.head.getWorldPosition(V()).add(V(0,.24,.19))
+   best=everyone[focus];point=best.head.getWorldPosition(V()).add(V(0,.24,.19))
   }
   if(best)enchant(best,point,true);
   trail(point||ray.ray.at(camera.position.z,V()),14);
@@ -121,7 +130,8 @@ function frame(ms){
   if(next!==pixelScale){pixelScale=next;resize()}
   frames=0;sampleStart=performance.now()
  }
- if(!inFlight()&&!inParty()&&time>=14&&!toys.some(t=>t.start>=0)){
+ if(!restored)restore();
+ if(!inFlight()&&!inParty()&&time>=14&&!toys.some(t=>t.start>-99)){
   const t=toys[0];enchant(t,t.head.getWorldPosition(V()).add(V(-.14,.264,.14)),true)
  }
  if(!manual&&!inParty()&&!inFlight()){
@@ -130,7 +140,7 @@ function frame(ms){
  }
  awake=0;castle=0;
  for(let t of toys){
-  if(t.start>=0){
+  if(t.start>-99){
    t.awake=time-t.start>=2.44;
    if(t.awake)awake++;
    castle+=ease((time-t.start-5.28)/2.64)/3
@@ -142,9 +152,11 @@ function frame(ms){
   pose(t,time,zoom,inParty()?guest:focus);
   if(t.hitPart)t.u.contact.value.copy(t.hitPart.localToWorld(t.hitLocal.clone()))
  }
- common.shine.value=max(...toys.map(t=>t.u.magic.value));
+ roomLife();
+ common.shine.value=max(...toys.map(t=>t.u.magic.value),wonderShine());
  if(inParty())partyFrame();
  if(inFlight())flightFrame();
+ lateLife();
  sparkles(time);
  if(inFlight())draw(sceneName==="sky"?.089:.167,camera.position.distanceTo(V(0,.56,0)));
  else if(inParty()){
@@ -157,5 +169,5 @@ function frame(ms){
 }
 window.__toybox={state:()=>({fps,errorCount,dust:points.count+flares.count,awake,castle,scene:sceneName,guests:inParty()?toys.filter(t=>t.root.visible).length:0,served,clothes:clothes.slice(),guest,
  riders:inFlight()?toys.filter(t=>t.root.visible).map(t=>[t.i,styles[t.i].color]):[],
- pegasus:unbound>=0,flowers:blossoms.slice()}),goScene,stroke};
+ pegasus:unbound>=0,flowers:blossoms.slice(),...roomState()}),goScene,stroke,where};
 view();requestAnimationFrame(frame)

@@ -37,7 +37,7 @@ const rugVS=`
  }`;
 const rugFS=`
  varying vec3 L,N; varying vec4 ink;
- uniform float launch;uniform vec3 seatsSky[3];uniform sampler2D grain;
+ uniform float launch;uniform vec3 seatsSky[6];uniform sampler2D grain;
  float motif(vec2 p,float k){
   float a=atan(p.y,p.x);
   float r=length(p);
@@ -81,9 +81,10 @@ const rugFS=`
   vec3 original=mix(vec3(.63,.51,.435),vec3(.14,.22,.36),step(.942,border)+step(abs(border-.816),.023));
   c=mix(original,c,smoothstep(.0,.56,launch*1.41-.82*border));
   float ao=1.;
-  for(int i=0;i<3;i++){
+  for(int i=0;i<6;i++){
    vec3 seat=seatsSky[i];
-   vec2 b=(p-seat.xy)*vec2(1.63,1.82);
+   if(seat.z==0.)continue;
+   vec2 b=(p-seat.xy)*vec2(1.63,1.82)*(i>2?1.3:1.);
    ao*=1.-seat.z*.98*exp(-dot(b,b));
    b.y-=.58;b.x=abs(b.x)-.36;
    ao*=1.-seat.z*.84*exp(-7.*dot(b,b));

@@ -76,7 +76,7 @@ const skinFS=`
 function surface(t,g,color,face,pile){
  return new T.ShaderMaterial({uniforms:{...common,...t.u,color:val(C(color)),pileOn:val(+pile),face:val(+face)},defines:pile?{PILE:1}:{},vertexShader:skinVS,fragmentShader:skinFS})
 }
-function plush(t,parent,color,xyz,radii,count,len,face=false,warp=null){
+function plush(t,parent,color,xyz,radii,count,len,face=false,warp=null,curl=0){
  let [a,b,c]=radii;
  function shape(p){
   if(warp)warp(p);
@@ -106,6 +106,8 @@ function plush(t,parent,color,xyz,radii,count,len,face=false,warp=null){
     if(v.y>.082&&v.y<.18&&abs(v.x)<.245)s*=.18;
    }
   flow.set(v.x*1.15+.18*sin(v.y*22)+rnd(-.31,.31),-.81+rnd(-.24,.24),rnd(-.37,.39));
+  // Wool: each tuft leans its own way, without extra draws from the shared sequence.
+  if(curl)flow.lerp(V(sin(i*12.99+v.y*31),cos(i*7.13+v.x*17),sin(i*3.71+v.z*23)),curl);
   flow.addScaledVector(normal,-normal.dot(flow));
   let length=len*rnd(.52,1.34)*s,light=rnd(-.54,.54);
   for(let j=0;j<4;j++){
@@ -214,7 +216,7 @@ function makeToy(i){
 captureEnvironment();
 for(let i=0;i<3;i++)makeToy(i);
 function pose(t,now,zoom,focus){
- let {root,body,head,i}=t,a=now-t.start,hit=now-t.last,active=t.start>=0;
+ let {root,body,head,i}=t,a=now-t.start,hit=now-t.last,active=t.start>-99;
  let stretch=active?ease((a-1.34)/2.25):0,up=active?ease((a-2.46)/1.52):0;
  let joy=t.awake?ease(1-hit/2):0,breathe=sin(now*2.24+i*1.2);
  t.u.magic.value=active?(.48+.52*ease(hit*5))*ease((5.31-hit)/3.29):0;

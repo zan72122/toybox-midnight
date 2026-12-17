@@ -29,7 +29,9 @@ try{
  p.on('request',r=>{if(!r.url().startsWith('file:'))log.external.push(r.url())});
  // Advance only the browser's animation callback between poses. Gameplay always runs in the HTML.
  await p.addInitScript(()=>{
-  window.requestAnimationFrame=f=>{window.nextFrame=f}
+  window.requestAnimationFrame=f=>{window.nextFrame=f};
+  // Each load starts a first visit unless the test asks to keep the memory of earlier play.
+  if(!location.hash.includes('keep'))try{localStorage.clear()}catch(e){}
  });
  const load=async file=>{
   await p.goto(file);

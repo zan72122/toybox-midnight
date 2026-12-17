@@ -27,6 +27,8 @@ grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.generateMipmaps=true;
 grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;grain.needsUpdate=true;
 const val=value=>({value}), common={aloft:val(0),clock:val(0),lightMap3:val(volume),grain:val(grain),shine:val(0),rise:val(0),nearView:val(0),bakeMix:val(1),stance:val(V()),blockShadow:val(Array.from({length:8},()=>V()))};
 Object.assign(common,{eventView:val(0),seated:val(V()),localGrid:val(grids[0]),soak:val(new T.Vector4(0,0,0,99))});
+// Floor contact of everything that can move about the rug: the first three, later residents and the train.
+Object.assign(common,{homes:val([V(-1.17,0,1),V(0,0,1),V(1.17,0,1)]),friendFeet:val([0,1,2].map(()=>new T.Vector4(0,0,1,0))),friendStance:val(V()),trainAt:val(V(2.05,.615,0)),props:val([0,1,2,3].map(()=>new T.Vector4(0,0,1,0)))});
 const roomMaterial=new T.ShaderMaterial({uniforms:common,vertexShader:`
  attribute vec4 dye;
  varying vec4 ink; varying vec3 P,N;
@@ -40,11 +42,29 @@ const roomMaterial=new T.ShaderMaterial({uniforms:common,vertexShader:`
  uniform sampler3D localGrid;uniform float eventView;uniform vec3 seated;uniform vec4 soak;
  varying vec4 ink;varying vec3 P,N;
  uniform vec3 stance;uniform vec3 blockShadow[8];uniform float clock,shine,rise,nearView,bakeMix;
+ uniform vec3 homes[3],friendStance,trainAt;uniform vec4 friendFeet[3],props[4];
  float sq(vec2 a){return dot(a,a);}
  float noise(vec2 p){return texture2D(grain,p).r-.5;}
  vec3 lamp(vec3 d,vec3 n,vec3 v,float k){
   float r2=dot(d,d);vec3 l=d*inversesqrt(.001+r2);
   return vec3(1.,.43,.135)*k*(.19+max(dot(n,l),0.)+.4*pow(max(dot(n,normalize(l+v)),0.),24.))/(.11+r2);
+ }
+ void toyShadow(inout vec3 light,vec2 a,float up,float w){
+  light*=1.-.96*w*exp(-sq(a*vec2(1.89,2.7)));
+  light*=1.-.61*w*exp(-sq((a-vec2(-.17,.78))*vec2(2.35,1.13)));
+  a.y-=mix(.265,.127,up);a.x=abs(a.x)-mix(.254,.207,up);
+  light*=1.-.96*w*exp(-sq(a*vec2(8.8,6.2)));
+  light*=1.-.88*w*exp(-sq(a*vec2(5.,4.4)));
+ }
+ void residents(inout vec3 light){
+  for(int i=0;i<3;i++){
+   vec4 f=friendFeet[i];
+   if(f.w>0.)toyShadow(light,(P.xz-f.xy)*f.z,friendStance[i],f.w);
+  }
+  for(int i=0;i<4;i++){
+   vec4 f=props[i];
+   if(f.w>0.)light*=1.-f.w*exp(-sq((P.xz-f.xy)*f.z));
+  }
  }
  void main(){
   vec3 n=normalize(N),v=normalize(cameraPosition-P),c=ink.rgb;
@@ -100,17 +120,13 @@ const roomMaterial=new T.ShaderMaterial({uniforms:common,vertexShader:`
     light*=1.-.51*exp(-sq((a-vec2(-.07,.21))*vec2(7.,4.2))-max(0.,b.y-.15)*6.);
    }
    light*=1.-.65*exp(-sq((P.xz-vec2(1.26,1.72))*vec2(2.52,3.6)));
-   light*=1.-.96*exp(-sq((P.xz-vec2(2.05,.615))*vec2(3.,7.)));
-   
-   for(int i=-1;i<=1;i++){
-    vec2 a=P.xz-vec2(float(i)*1.17,0.);
-    light*=1.-.96*exp(-sq(a*vec2(1.89,2.7)));
-    light*=1.-.61*exp(-sq((a-vec2(-.17,.78))*vec2(2.35,1.13)));
-    float up=stance[i+1];
-    a.y-=mix(.265,.127,up);a.x=abs(a.x)-mix(.254,.207,up);
-    light*=1.-.96*exp(-sq(a*vec2(8.8,6.2)));
-    light*=1.-.88*exp(-sq(a*vec2(5.,4.4)));
+   {
+    vec2 a=P.xz-trainAt.xy;float s=sin(trainAt.z),k=cos(trainAt.z);
+    a=vec2(k*a.x+s*a.y,k*a.y-s*a.x);
+    light*=1.-.96*exp(-sq(a*vec2(3.,7.)));
    }
+   for(int i=0;i<3;i++)toyShadow(light,P.xz-homes[i].xy,stance[i],homes[i].z);
+   residents(light);
    light*=1.-.78*rise*exp(-sq((P.xz-vec2(0.,-2.1))*vec2(.74,2.3)));
   }
   #else
@@ -128,6 +144,7 @@ const roomMaterial=new T.ShaderMaterial({uniforms:common,vertexShader:`
    light+=lamp(vec3(-1.58,1.46,-1.25)-P,n,v,.47);
    if(P.y<.07){
     vec2 a=P.xz;
+    if(!close)residents(light);
     if(close){
      light*=1.-.97*exp(-sq((a+vec2(.32,-.24))*1.64));
      light*=1.-.93*seated.y*exp(-sq((a-vec2(.89,.46))*vec2(3.51,4.7)));
